@@ -1,0 +1,11 @@
+# Build output
+*.exe
+pvemu
+pvemu-*
+panelview-emu
+
+# Runtime fixtures and backups can be real project files; keep them out of the repository.
+*.mer
+*.MER
+fixtures/
+backups/

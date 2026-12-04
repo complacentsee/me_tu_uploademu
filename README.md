@@ -1,0 +1,58 @@
+# PanelView ME backup simulator
+
+A small Go emulator for testing automatic backups of a PanelView Plus 6 terminal. It implements the direct EtherNet/IP TCP requests used by [pymeu](https://github.com/aawilliams85/pymeu) for terminal identification, runtime file listing, and uploads. In ME terminology, an upload copies a file **from the terminal to the backup client**.
+
+## Run the emulator
+
+Requires Go 1.22 or later. The app uses the standard library.
+
+```sh
+go run .
+```
+
+This listens on `127.0.0.1:44818` and serves `Demo.mer`, a synthetic file for checking byte-for-byte transfers. To use real runtime files or your own fixtures, put them in a directory and run:
+
+```sh
+go run . -mer-dir ./fixtures
+```
+
+The simulator loads regular `.MER` files in that directory at startup, matches names case-insensitively, and preserves the original names in listings. Use ASCII filenames. Restart the simulator after adding, replacing, or removing fixtures to test how the next scheduled backup handles the change. An empty fixture directory simulates a terminal with no runtime files.
+
+Files directly in the directory are on Internal Storage. Optional subdirectories add the external storages, using the paths the ME Transfer Utility expects on a PanelView Plus 6:
+
+| Subdirectory | Storage | Terminal path |
+| --- | --- | --- |
+| *(top level)* | Internal Storage | `\Application Data\Rockwell Software\RSViewME\Runtime` |
+| `external1` | External Storage 1 | `\Storage Card2\Rockwell Software\RSViewME\Runtime` |
+| `external2` | External Storage 2 | `\USB Storage\Rockwell Software\RSViewME\Runtime` |
+
+A missing subdirectory simulates a card or drive that is not inserted. Add `-trace` to log each registry read, helper call, and upload request.
+
+If your backup client runs on a different machine or in a container, set `-listen` to a test-network address it can reach, keeping TCP port 44818 for standard pymeu clients.
+
+## Try a backup with pymeu
+
+With the simulator running in another terminal:
+
+```sh
+python -m pip install 'pymeu[pycomm3]'
+python - <<'PY'
+from pymeu import MEUtility
+from pymeu.me.types import ResponseStatus
+
+client = MEUtility(comms_path="127.0.0.1", driver="pycomm3")
+result = client.upload_all("./backups", overwrite=True)
+if result.status != ResponseStatus.SUCCESS:
+    raise SystemExit(result.device.log)
+PY
+```
+
+For a single runtime, call `client.upload("./backups/Demo.mer", overwrite=True)`. The `pylogix` driver works with the same direct address.
+
+## Try a backup with the ME Transfer Utility stack
+
+FactoryTalk View ME Transfer Utility components, reached through FactoryTalk Linx, also work with the simulator. Add the simulator's address to the FT Linx Ethernet driver on the client. FT Linx connects on TCP 44818, so the simulator needs that port on an address the client reaches, and no RSLinx or FT Linx can be running on the same host.
+
+Two details matter to those components. Registry replies carry a value type (3 for DWORD, 8 for string), and `Results.txt` is UTF-16LE without a byte order mark, as RemoteHelper writes it on Windows CE. pymeu ignores the type and drops zero bytes, so it reads both.
+
+The emulator covers read-only backup requests for one simulated model. UDP discovery, routed CIP, downloads to the terminal, firmware updates, and runtime execution are outside its scope.
