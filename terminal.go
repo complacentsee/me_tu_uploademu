@@ -108,9 +108,7 @@ func (s *session) dispatch(service byte, class, instance, attribute uint16, data
 	}
 	switch {
 	case class == 1 && instance == 1 && service == 1:
-		identity := []byte{1, 0, 24, 0, 51, 0, 11, 1, 0, 0}
-		identity = le.AppendUint32(identity, serial)
-		return cipOK, append(append(identity, byte(len(productName))), productName...)
+		return cipOK, identityAttributes()
 	case class == 1 && instance == 1 && service == 0x0e:
 		if attribute == 101 {
 			return cipOK, []byte{1, 0}

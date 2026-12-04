@@ -50,6 +50,11 @@ func (panel *terminal) serve(conn net.Conn) {
 			}
 		case unregisterSession:
 			return
+		case listIdentity:
+			local := conn.LocalAddr().(*net.TCPAddr)
+			reply = listIdentityReply(local.IP, local.Port)
+		case listServices:
+			reply = listServicesReply()
 		case sendRRData:
 			if handle == 0 || le.Uint32(header[4:]) != handle {
 				status = 0x64

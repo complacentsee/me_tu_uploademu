@@ -26,7 +26,18 @@ Files directly in the directory are on Internal Storage. Optional subdirectories
 | `external1` | External Storage 1 | `\Storage Card2\Rockwell Software\RSViewME\Runtime` |
 | `external2` | External Storage 2 | `\USB Storage\Rockwell Software\RSViewME\Runtime` |
 
-A missing subdirectory simulates a card or drive that is not inserted. Add `-trace` to log each registry read, helper call, and upload request.
+A missing subdirectory simulates a card or drive that is not inserted. Add `-trace` to log each registry read, helper call, upload request, and UDP discovery request.
+
+## Discovery
+
+The simulator answers ListIdentity and ListServices over UDP 44818 and over TCP, as a terminal does. FactoryTalk Linx point-to-point drivers and RSLinx Classic poll each configured address with a unicast ListIdentity and list a device only when it answers. Broadcast browsers find the simulator when they are on its subnet.
+
+| Flag | Effect |
+| --- | --- |
+| `-udp=false` | Turn off UDP discovery. |
+| `-advertise-ip ADDRESS` | Report `ADDRESS` in ListIdentity instead of the address the reply leaves from. Set a private address to simulate a device behind NAT. |
+
+UDP binds all interfaces so broadcasts arrive. When `-listen` is a loopback address, UDP stays on loopback.
 
 If your backup client runs on a different machine or in a container, set `-listen` to a test-network address it can reach, keeping TCP port 44818 for standard pymeu clients.
 
@@ -55,4 +66,4 @@ FactoryTalk View ME Transfer Utility components, reached through FactoryTalk Lin
 
 Two details matter to those components. Registry replies carry a value type (3 for DWORD, 8 for string), and `Results.txt` is UTF-16LE without a byte order mark, as RemoteHelper writes it on Windows CE. pymeu ignores the type and drops zero bytes, so it reads both.
 
-The emulator covers read-only backup requests for one simulated model. UDP discovery, routed CIP, downloads to the terminal, firmware updates, and runtime execution are outside its scope.
+The emulator covers read-only backup requests for one simulated model. Routed CIP, downloads to the terminal, firmware updates, and runtime execution are outside its scope.

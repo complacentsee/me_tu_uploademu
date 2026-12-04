@@ -102,7 +102,15 @@ func main() {
 	address := flag.String("listen", "127.0.0.1:44818", "EtherNet/IP TCP listen address")
 	dir := flag.String("mer-dir", "", "directory of .MER fixtures for internal storage; subdirectories external1 and external2 hold External Storage 1 and 2. Defaults to a generated demo")
 	flag.BoolVar(&trace, "trace", false, "log each registry, helper and file transfer request")
+	udp := flag.Bool("udp", true, "answer ListIdentity and ListServices on UDP for discovery, on all interfaces unless -listen is loopback")
+	advertise := flag.String("advertise-ip", "", "IPv4 address reported in ListIdentity instead of the local one; set a private address to simulate NAT")
 	flag.Parse()
+
+	if *advertise != "" {
+		if advertiseIP = net.ParseIP(*advertise).To4(); advertiseIP == nil {
+			log.Fatalf("-advertise-ip %q is not an IPv4 address", *advertise)
+		}
+	}
 
 	panel, err := loadFixtures(*dir)
 	if err != nil {
@@ -114,6 +122,9 @@ func main() {
 	}
 	defer listener.Close()
 	log.Printf("PanelView ME simulator listening on %s", listener.Addr())
+	if *udp {
+		go serveDiscovery(discoveryAddress(*address))
+	}
 	for _, s := range panel.storages {
 		if s.present {
 			log.Printf("  %s (%s): %d runtime file(s)", s.label, s.runtime(), len(s.names))
