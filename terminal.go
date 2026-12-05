@@ -148,7 +148,7 @@ func (s *session) dispatch(service byte, class, instance, attribute uint16, data
 		return portObjects(service, class, instance, attribute, portEthernet, interfaceIP(), identityAttributes)
 	default:
 		tracef("unsupported service 0x%02x class 0x%x instance %d attribute %d", service, class, instance, attribute)
-		return cipUnsupported, nil
+		return unsupported(class)
 	}
 }
 

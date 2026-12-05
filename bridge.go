@@ -23,6 +23,16 @@ func interfaceIP() net.IP {
 
 var listenIP = net.IPv4zero
 
+// moduleIP is the address the module in -module-slot reports on its Ethernet port: host 1 of the -behind
+// network, so that an FT Linx browse of that port scans the network where the terminal is. A slot number
+// as -behind has no network, so the module reports the bridge's address.
+func moduleIP() net.IP {
+	if ip := net.ParseIP(behindAddress).To4(); ip != nil {
+		return net.IPv4(ip[0], ip[1], ip[2], 1).To4()
+	}
+	return interfaceIP()
+}
+
 // Routing: the simulator can stand in for an EtherNet/IP bridge such as a 1756-EN2T. Requests that
 // FactoryTalk Linx routes through it arrive as a CIP Unconnected Send (Connection Manager, class 6,
 // service 0x52) whose route path ends at the terminal. The terminal sits behind the bridge at the
@@ -169,7 +179,7 @@ func isSlot(link string) bool {
 // module, reached through its backplane port.
 func (s *session) moduleMessage(message []byte) []byte {
 	return s.handle(message, func(service byte, class, instance, attribute uint16, data []byte) (byte, []byte) {
-		return bridgeObject(service, class, instance, attribute, portBackplane)
+		return portObjects(service, class, instance, attribute, portBackplane, moduleIP(), bridgeIdentity)
 	})
 }
 
@@ -271,8 +281,19 @@ func portObjects(service byte, class, instance, attribute uint16, entryPort uint
 		return cipOK, append(reply, 0, 0)
 	default:
 		tracef("bridge: unsupported service 0x%02x class 0x%x instance %d attribute %d", service, class, instance, attribute)
+		return unsupported(class)
+	}
+}
+
+// unsupported is the reply a device gives for a request it does not handle: "path destination unknown"
+// (0x05) for an object class it does not have, which FactoryTalk Linx's status polls expect, and "service
+// not supported" (0x08) for an unknown service of a class it has.
+func unsupported(class uint16) (byte, []byte) {
+	switch class {
+	case 0x01, 0x06, 0xF4, 0xF5, 0x04FD, 0x04FE, 0x04FF:
 		return cipUnsupported, nil
 	}
+	return cipPathUnknown, nil
 }
 
 // routedTerminal handles a request that reached the terminal through a bridge. FT Linx reads the target's
