@@ -53,9 +53,15 @@ const (
 
 // bridgeIdentity is the Identity object of a 1756-EN2T: vendor 1, communications adapter (12),
 // product code 166, revision 10.11.
-func bridgeIdentity() []byte {
+func bridgeIdentity() []byte { return en2tIdentity(bridgeSerial) }
+
+// moduleIdentity is the module in -module-slot: another 1756-EN2T with its own serial number. FT Linx
+// tracks devices by identity, so two modules must not share a serial.
+func moduleIdentity() []byte { return en2tIdentity(bridgeSerial + 1) }
+
+func en2tIdentity(serial uint32) []byte {
 	identity := []byte{1, 0, 12, 0, 166, 0, 10, 11, 0, 0}
-	identity = le.AppendUint32(identity, bridgeSerial)
+	identity = le.AppendUint32(identity, serial)
 	return append(append(identity, byte(len(bridgeProductName))), bridgeProductName...)
 }
 
@@ -159,7 +165,7 @@ func (s *session) unconnectedSend(service byte, class, instance uint16, data []b
 		return s.handle(embedded, s.routedTerminal)
 	case last.link == "0" || last.link == moduleSlot:
 		tracef("routed to backplane slot %s via [%s]", last.link, strings.Join(route, ", "))
-		return s.moduleMessage(embedded)
+		return s.moduleMessage(embedded, last.link)
 	case isSlot(last.link):
 		// An empty slot: general status 0x01, extended 0x0311 (port not available or no module).
 		return fail(0x01, 0x0311)
@@ -175,11 +181,14 @@ func isSlot(link string) bool {
 	return err == nil && n >= 0 && n < 32
 }
 
-// moduleMessage answers a request routed to a backplane slot other than the terminal: another bridge
-// module, reached through its backplane port.
-func (s *session) moduleMessage(message []byte) []byte {
+// moduleMessage answers a request routed to a backplane slot: slot 0 is the bridge itself, -module-slot
+// the module that leads to the terminal. Both are reached through their backplane port.
+func (s *session) moduleMessage(message []byte, slot string) []byte {
 	return s.handle(message, func(service byte, class, instance, attribute uint16, data []byte) (byte, []byte) {
-		return portObjects(service, class, instance, attribute, portBackplane, moduleIP(), bridgeIdentity)
+		if slot == "0" {
+			return portObjects(service, class, instance, attribute, portBackplane, interfaceIP(), bridgeIdentity)
+		}
+		return portObjects(service, class, instance, attribute, portBackplane, moduleIP(), moduleIdentity)
 	})
 }
 
