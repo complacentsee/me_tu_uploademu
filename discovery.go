@@ -20,7 +20,7 @@ var advertiseIP net.IP
 // identityAttributes returns the Identity object attributes from vendor ID to
 // product name, as Get_Attributes_All and ListIdentity encode them.
 func identityAttributes() []byte {
-	identity := []byte{1, 0, 24, 0, 51, 0, 11, 1, 0, 0}
+	identity := []byte{1, 0, 24, 0, productCode, 0, 11, 1, 0, 0}
 	identity = le.AppendUint32(identity, serial)
 	return append(append(identity, byte(len(productName))), productName...)
 }

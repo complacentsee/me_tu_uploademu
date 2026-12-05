@@ -107,7 +107,11 @@ func main() {
 	flag.BoolVar(&bridgeMode, "bridge", false, "present a 1756-EN2T bridge; the terminal is reachable only through Unconnected Send to -behind")
 	flag.StringVar(&behindAddress, "behind", "192.168.1.20", "final route hop (an address or a backplane slot) at which routed requests reach the terminal")
 	flag.StringVar(&moduleSlot, "module-slot", "3", "backplane slot of the bridge module that leads to the terminal; other slots except 0 are empty")
+	model := flag.String("model", "panelview-plus-6", "terminal model: panelview-plus-6, or panelview-5000, an HMI without the FactoryTalk View ME runtime")
 	flag.Parse()
+	if !setModel(*model) {
+		log.Fatalf("-model %q is not panelview-plus-6 or panelview-5000", *model)
+	}
 	if host, _, err := net.SplitHostPort(*address); err == nil {
 		if ip := net.ParseIP(host).To4(); ip != nil {
 			listenIP = ip

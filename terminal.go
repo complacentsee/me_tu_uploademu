@@ -12,9 +12,28 @@ const (
 	runtimePath    = storagePath + runtimeSubpath
 	resultsPath    = runtimePath + `\results.txt`
 	helperPath     = `\windows\remotehelper.dll`
-	productName    = "PanelView Plus 6 1500"
 	serial         = 0x12345678
 )
+
+// The simulated model. A PanelView 5000 is an HMI too (CIP device type 24) but does not run FactoryTalk
+// View ME, so it has none of the ME Remote Services objects (0x4FD, 0x4FE, 0x4FF).
+var (
+	productName      = "PanelView Plus 6 1500"
+	productCode byte = 51
+	meRuntime        = true
+)
+
+// setModel selects the simulated terminal model by -model name.
+func setModel(name string) bool {
+	switch name {
+	case "panelview-plus-6":
+	case "panelview-5000":
+		productName, productCode, meRuntime = "PanelView 5510", 0x3D, false
+	default:
+		return false
+	}
+	return true
+}
 
 var trace bool
 
@@ -138,6 +157,9 @@ func (s *session) dispatch(service byte, class, instance, attribute uint16, data
 			return cipOK, []byte{1, 0}
 		}
 		return cipAttributeUnknown, nil
+	case !meRuntime && (class == 0x04fd || class == 0x04fe || class == 0x04ff):
+		tracef("no ME runtime: class 0x%x does not exist", class)
+		return cipPathUnknown, nil
 	case class == 0x04fe && instance == 0 && service == 0x51:
 		return cipOK, s.registry(data)
 	case class == 0x04fd && instance == 0 && service == 0x50:

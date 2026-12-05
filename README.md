@@ -48,6 +48,7 @@ The simulator accepts CIP Unconnected Send (Connection Manager, service `0x52`).
 | `-bridge` | Present a 1756-EN2T/D to direct requests and discovery. The terminal is reachable only through the bridge. |
 | `-behind ADDRESS` | Final route hop that reaches the terminal: an IP address on the bridge's port 2, or a slot number. |
 | `-module-slot N` | Backplane slot of the module that leads to the terminal. |
+| `-model NAME` | `panelview-plus-6` (default), or `panelview-5000`: a PanelView 5510 that identifies as an HMI (CIP device type 24) but has no FactoryTalk View ME runtime, so the ME Remote Services classes `0x4FD`, `0x4FE` and `0x4FF` answer "path destination unknown". |
 
 The bridge and the terminal answer the objects FactoryTalk Linx reads before routing: Identity, Port (`0xF4`, including the entry port) and TCP/IP Interface (`0xF5`). The TCP/IP address is the `-listen` address, or `-advertise-ip` when set, so FT Linx records a NAT private address when the two differ. A terminal reached through the bridge reports the `-behind` address.
 
