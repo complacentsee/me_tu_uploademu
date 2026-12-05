@@ -104,7 +104,15 @@ func main() {
 	flag.BoolVar(&trace, "trace", false, "log each registry, helper and file transfer request")
 	udp := flag.Bool("udp", true, "answer ListIdentity and ListServices on UDP for discovery, on all interfaces unless -listen is loopback")
 	advertise := flag.String("advertise-ip", "", "IPv4 address reported in ListIdentity instead of the local one; set a private address to simulate NAT")
+	flag.BoolVar(&bridgeMode, "bridge", false, "present a 1756-EN2T bridge; the terminal is reachable only through Unconnected Send to -behind")
+	flag.StringVar(&behindAddress, "behind", "192.168.1.20", "final route hop (an address or a backplane slot) at which routed requests reach the terminal")
+	flag.StringVar(&moduleSlot, "module-slot", "3", "backplane slot of the bridge module that leads to the terminal; other slots except 0 are empty")
 	flag.Parse()
+	if host, _, err := net.SplitHostPort(*address); err == nil {
+		if ip := net.ParseIP(host).To4(); ip != nil {
+			listenIP = ip
+		}
+	}
 
 	if *advertise != "" {
 		if advertiseIP = net.ParseIP(*advertise).To4(); advertiseIP == nil {
@@ -122,6 +130,11 @@ func main() {
 	}
 	defer listener.Close()
 	log.Printf("PanelView ME simulator listening on %s", listener.Addr())
+	if bridgeMode {
+		log.Printf("  bridge mode: %s; the terminal answers only through Unconnected Send to %s", bridgeProductName, behindAddress)
+	} else {
+		log.Printf("  routed requests reach the terminal through Unconnected Send to %s", behindAddress)
+	}
 	if *udp {
 		go serveDiscovery(discoveryAddress(*address))
 	}

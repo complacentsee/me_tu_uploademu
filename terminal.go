@@ -80,7 +80,28 @@ func decodePath(path []byte) (class, instance, attribute uint16, ok bool) {
 	return fields[0], fields[1], fields[2], len(path) == 0 && seen[0] && seen[1]
 }
 
+// cip handles a request that arrived directly over the encapsulation session. In bridge mode the
+// session talks to the bridge; the terminal is reached only through Unconnected Send.
 func (s *session) cip(message []byte) []byte {
+	return s.handle(message, func(service byte, class, instance, attribute uint16, data []byte) (byte, []byte) {
+		if reply := s.unconnectedSend(service, class, instance, data); reply != nil {
+			return 0xFF, reply
+		}
+		if bridgeMode {
+			return bridgeObject(service, class, instance, attribute, portEthernet)
+		}
+		return s.dispatch(service, class, instance, attribute, data)
+	})
+}
+
+// terminalMessage handles a request addressed to the terminal, directly or through a bridge.
+func (s *session) terminalMessage(message []byte) []byte {
+	return s.handle(message, s.dispatch)
+}
+
+// handle decodes a message router request and builds the reply. A handler that returns status 0xFF
+// supplies the complete reply itself, as Unconnected Send does with the target's reply.
+func (s *session) handle(message []byte, handler func(byte, uint16, uint16, uint16, []byte) (byte, []byte)) []byte {
 	reply := []byte{0x80, 0, cipShortRequest, 0}
 	if len(message) > 0 {
 		reply[0] |= message[0]
@@ -97,7 +118,10 @@ func (s *session) cip(message []byte) []byte {
 		reply[2] = cipPathError
 		return reply
 	}
-	status, value := s.dispatch(message[0], class, instance, attribute, message[end:])
+	status, value := handler(message[0], class, instance, attribute, message[end:])
+	if status == 0xFF {
+		return value
+	}
 	reply[2] = status
 	return append(reply, value...)
 }
@@ -120,6 +144,8 @@ func (s *session) dispatch(service byte, class, instance, attribute uint16, data
 		return cipOK, s.helper(data)
 	case class == 0x04ff:
 		return s.fileTransfer(service, instance, data)
+	case class == 0xF4 || class == 0xF5:
+		return portObjects(service, class, instance, attribute, portEthernet, interfaceIP(), identityAttributes)
 	default:
 		tracef("unsupported service 0x%02x class 0x%x instance %d attribute %d", service, class, instance, attribute)
 		return cipUnsupported, nil

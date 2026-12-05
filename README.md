@@ -39,6 +39,20 @@ The simulator answers ListIdentity and ListServices over UDP 44818 and over TCP,
 
 UDP binds all interfaces so broadcasts arrive. When `-listen` is a loopback address, UDP stays on loopback.
 
+## Routing
+
+The simulator accepts CIP Unconnected Send (Connection Manager, service `0x52`). A request whose route ends at the `-behind` address (default `192.168.1.20`) reaches the terminal, and the terminal's reply is returned unchanged, as a bridge does. A request routed to backplane slot 0 or `-module-slot` (default 3) is answered by a bridge module. Other slots are empty, and other addresses return "link address not available".
+
+| Flag | Effect |
+| --- | --- |
+| `-bridge` | Present a 1756-EN2T/D to direct requests and discovery. The terminal is reachable only through the bridge. |
+| `-behind ADDRESS` | Final route hop that reaches the terminal: an IP address on the bridge's port 2, or a slot number. |
+| `-module-slot N` | Backplane slot of the module that leads to the terminal. |
+
+The bridge and the terminal answer the objects FactoryTalk Linx reads before routing: Identity, Port (`0xF4`, including the entry port) and TCP/IP Interface (`0xF5`). The TCP/IP address is the `-listen` address, or `-advertise-ip` when set, so FT Linx records a NAT private address when the two differ. A terminal reached through the bridge reports the `-behind` address.
+
+With a route such as `Ethernet › 1756-EN2T/D › backplane slot 3 › port A › 192.168.1.20` configured in FT Linx, an FT Linx browse reaches the terminal through `[port 1, slot 3][port 2, 192.168.1.20]`.
+
 If your backup client runs on a different machine or in a container, set `-listen` to a test-network address it can reach, keeping TCP port 44818 for standard pymeu clients.
 
 ## Try a backup with pymeu
@@ -66,4 +80,4 @@ FactoryTalk View ME Transfer Utility components, reached through FactoryTalk Lin
 
 Two details matter to those components. Registry replies carry a value type (3 for DWORD, 8 for string), and `Results.txt` is UTF-16LE without a byte order mark, as RemoteHelper writes it on Windows CE. pymeu ignores the type and drops zero bytes, so it reads both.
 
-The emulator covers read-only backup requests for one simulated model. Routed CIP, downloads to the terminal, firmware updates, and runtime execution are outside its scope.
+The emulator covers read-only backup requests for one simulated model. Connected (class 3) messaging, downloads to the terminal, firmware updates, and runtime execution are outside its scope.

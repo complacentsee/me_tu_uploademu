@@ -41,7 +41,11 @@ func listIdentityReply(local net.IP, port int) []byte {
 	item = binary.BigEndian.AppendUint16(item, uint16(port))
 	item = append(item, ip4...)
 	item = append(item, make([]byte, 8)...)
-	item = append(item, identityAttributes()...)
+	if bridgeMode {
+		item = append(item, bridgeIdentity()...)
+	} else {
+		item = append(item, identityAttributes()...)
+	}
 	item = append(item, deviceState)
 
 	reply := le.AppendUint16(nil, 1)       // item count
