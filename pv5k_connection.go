@@ -46,6 +46,8 @@ func (s *session) openProvisioning(data []byte) (byte, []byte) {
 		pairID = requestID
 		s.panel.provisioningPairs.Store(pairID, struct{}{})
 		s.openedProvisioningPairs = append(s.openedProvisioningPairs, pairID)
+	} else {
+		s.pendingProvisioningHeartbeat = replyID
 	}
 
 	reply := le.AppendUint32(nil, requestID)
@@ -61,6 +63,30 @@ func (s *session) openProvisioning(data []byte) (byte, []byte) {
 	}
 	tracef("opened PanelView provisioning connection %d for pair %d via %v", requestID, pairID, hops)
 	return cipOK, append(append(reply, byte(len(pair)/2), 0), pair...)
+}
+
+func (s *session) takeProvisioningHeartbeat(handle uint32) []byte {
+	if s.pendingProvisioningHeartbeat == 0 {
+		return nil
+	}
+	// Type 6, zero session and request IDs, nil endpoints and an empty
+	// heartbeat submessage, prefixed with the final-fragment marker.
+	data := []byte{0, 8, 6, 16, 0, 24, 0, 34, 6, 'n', 'i', 'l', ':', '/', '/',
+		42, 6, 'n', 'i', 'l', ':', '/', '/', 48, 0, 90, 0}
+	packet := make([]byte, 24+22, 24+22+len(data))
+	le.PutUint16(packet, sendUnitData)
+	le.PutUint16(packet[2:], uint16(22+len(data)))
+	le.PutUint32(packet[4:], handle)
+	cpf := packet[24:]
+	le.PutUint16(cpf[6:], 2)
+	le.PutUint16(cpf[8:], 0xa1)
+	le.PutUint16(cpf[10:], 4)
+	le.PutUint32(cpf[12:], s.pendingProvisioningHeartbeat)
+	le.PutUint16(cpf[16:], 0xb1)
+	le.PutUint16(cpf[18:], uint16(2+len(data)))
+	le.PutUint16(cpf[20:], 1)
+	s.pendingProvisioningHeartbeat = 0
+	return append(packet, data...)
 }
 
 func (s *session) closeProvisioningPairs() {
@@ -90,6 +116,10 @@ func (s *session) connectedData(payload []byte) ([]byte, bool) {
 	}
 	request := payload[22:]
 	tracef("PanelView provisioning connected request: %d bytes", len(request))
+	if bytes.Equal(request, []byte{2, 0, 0}) {
+		// This acknowledges a target-initiated message and gets no reply.
+		return nil, true
+	}
 	var response []byte
 	if bytes.HasPrefix(request, []byte{0, 0x08, 6}) {
 		// The firmware acknowledges a Messaging Kernel heartbeat with this

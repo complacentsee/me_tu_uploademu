@@ -77,6 +77,8 @@ func (panel *terminal) serve(conn net.Conn) {
 			reply, ok = state.connectedData(payload)
 			if !ok {
 				status = 0x03
+			} else if reply == nil {
+				continue
 			}
 		default:
 			status = 0x01
@@ -89,6 +91,11 @@ func (panel *terminal) serve(conn net.Conn) {
 		clear(header[20:])
 		if _, err := conn.Write(append(header, reply...)); err != nil {
 			return
+		}
+		if heartbeat := state.takeProvisioningHeartbeat(handle); heartbeat != nil {
+			if _, err := conn.Write(heartbeat); err != nil {
+				return
+			}
 		}
 	}
 }

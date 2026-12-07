@@ -82,11 +82,12 @@ type transfer struct {
 }
 
 type session struct {
-	panel                   *terminal
-	results                 []byte
-	transfers               map[uint16]transfer
-	provisioning            map[uint32]uint32 // request connection ID to reply connection ID
-	openedProvisioningPairs []uint32
+	panel                        *terminal
+	results                      []byte
+	transfers                    map[uint16]transfer
+	provisioning                 map[uint32]uint32 // request connection ID to reply connection ID
+	openedProvisioningPairs      []uint32
+	pendingProvisioningHeartbeat uint32
 }
 
 func decodePath(path []byte) (class, instance, attribute uint16, ok bool) {

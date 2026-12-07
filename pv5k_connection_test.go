@@ -37,6 +37,14 @@ func TestProvisioningConnectedIdentity(t *testing.T) {
 	if status != cipOK || len(paired) < 28 || !bytes.Equal(paired[26:], opened[26:]) {
 		t.Fatalf("second TCP session did not join the connection pair: status %02x, payload %x", status, paired)
 	}
+	outgoing := peer.takeProvisioningHeartbeat(70)
+	if len(outgoing) < 49 || le.Uint16(outgoing) != sendUnitData || le.Uint32(outgoing[4:]) != 70 ||
+		le.Uint32(outgoing[36:]) != 43 || !bytes.Equal(outgoing[46:49], []byte{0, 8, 6}) {
+		t.Fatalf("unexpected outbound heartbeat: %x", outgoing)
+	}
+	if peer.takeProvisioningHeartbeat(70) != nil {
+		t.Fatal("outbound heartbeat remained pending after sending")
+	}
 
 	frame := make([]byte, 22)
 	le.PutUint16(frame[6:], 2)
@@ -58,6 +66,11 @@ func TestProvisioningConnectedIdentity(t *testing.T) {
 	reply, ok = state.connectedData(heartbeat)
 	if !ok || !bytes.Equal(reply[22:], []byte{2, 0, 0}) {
 		t.Fatalf("unexpected heartbeat acknowledgement: %x", reply)
+	}
+	ack := append(append([]byte(nil), frame[:22]...), 2, 0, 0)
+	le.PutUint16(ack[18:], uint16(len(ack)-20))
+	if reply, accepted := state.connectedData(ack); !accepted || reply != nil {
+		t.Fatalf("acknowledgement should not generate a reply: %x", reply)
 	}
 
 	le.PutUint32(frame[12:], 0)
