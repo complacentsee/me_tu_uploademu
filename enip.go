@@ -15,6 +15,7 @@ const (
 	registerSession   = 0x65
 	unregisterSession = 0x66
 	sendRRData        = 0x6f
+	sendUnitData      = 0x70
 	idleTimeout       = 60 * time.Second
 )
 
@@ -66,6 +67,16 @@ func (panel *terminal) serve(conn net.Conn) {
 				break
 			}
 			reply = wrapRRData(state.cip(request))
+		case sendUnitData:
+			if handle == 0 || le.Uint32(header[4:]) != handle {
+				status = 0x64
+				break
+			}
+			var ok bool
+			reply, ok = state.connectedData(payload)
+			if !ok {
+				status = 0x03
+			}
 		default:
 			status = 0x01
 		}

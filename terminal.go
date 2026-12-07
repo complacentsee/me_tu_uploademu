@@ -82,9 +82,10 @@ type transfer struct {
 }
 
 type session struct {
-	panel     *terminal
-	results   []byte
-	transfers map[uint16]transfer
+	panel        *terminal
+	results      []byte
+	transfers    map[uint16]transfer
+	provisioning *provisioningConnection
 }
 
 func decodePath(path []byte) (class, instance, attribute uint16, ok bool) {
@@ -125,6 +126,9 @@ func decodePath(path []byte) (class, instance, attribute uint16, ok bool) {
 // session talks to the bridge; the terminal is reached only through Unconnected Send.
 func (s *session) cip(message []byte) []byte {
 	return s.handle(message, func(service byte, class, instance, attribute uint16, data []byte) (byte, []byte) {
+		if !meRuntime && class == 6 && instance == 1 && service == 0x5b {
+			return s.openProvisioning(data)
+		}
 		if reply := s.unconnectedSend(service, class, instance, data); reply != nil {
 			return 0xFF, reply
 		}
