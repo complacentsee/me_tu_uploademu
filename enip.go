@@ -22,6 +22,7 @@ const (
 func (panel *terminal) serve(conn net.Conn) {
 	defer conn.Close()
 	state := session{panel: panel, transfers: make(map[uint16]transfer)}
+	defer state.closeProvisioningPairs()
 	var handle uint32
 	header := make([]byte, 24)
 	for {

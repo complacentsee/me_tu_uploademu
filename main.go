@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 )
 
 // storage is one terminal storage location and the runtime files it holds.
@@ -24,8 +25,9 @@ type storage struct {
 func (s *storage) runtime() string { return s.root + runtimeSubpath }
 
 type terminal struct {
-	storages    []*storage // internal first
-	application *pv5kApplication
+	storages          []*storage // internal first
+	application       *pv5kApplication
+	provisioningPairs sync.Map // pair ID to presence, shared across the terminal's TCP sessions
 }
 
 func (t *terminal) internal() *storage { return t.storages[0] }

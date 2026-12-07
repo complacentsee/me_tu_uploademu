@@ -15,12 +15,13 @@ func (s *session) openProvisioning(data []byte) (byte, []byte) {
 	if len(data) < pathOffset || int(data[39])*2 != len(data)-pathOffset {
 		return cipShortRequest, nil
 	}
-	target := []byte{0x21, 0, 0x09, 0x04, 0x24, 1, 0x80, 2, 0, 0, 0, 0}
+	target := []byte{0x21, 0, 0x09, 0x04, 0x24, 1, 0x80, 2}
 	path := data[pathOffset:]
-	if data[38]&0x0f != 3 || !bytes.HasSuffix(path, target) {
+	if len(path) < len(target)+4 || data[38]&0x0f != 3 ||
+		!bytes.HasSuffix(path[:len(path)-4], target) {
 		return cipPathUnknown, nil
 	}
-	route := path[:len(path)-len(target)]
+	route := path[:len(path)-len(target)-4]
 	hops, ok := parseRoute(route)
 	if (!ok && len(route) != 0) || !s.provisioningRoute(hops) {
 		return cipPathUnknown, nil
@@ -30,11 +31,22 @@ func (s *session) openProvisioning(data []byte) (byte, []byte) {
 	if replyID == 0 || len(s.provisioning) >= 64 {
 		return cipUnsupported, nil
 	}
+	pairID := le.Uint32(path[len(path)-4:])
+	if pairID != 0 {
+		if _, exists := s.panel.provisioningPairs.Load(pairID); !exists {
+			return cipPathUnknown, nil
+		}
+	}
 	if s.provisioning == nil {
 		s.provisioning = make(map[uint32]uint32)
 	}
 	requestID := provisioningSequence.Add(1)
 	s.provisioning[requestID] = replyID
+	if pairID == 0 {
+		pairID = requestID
+		s.panel.provisioningPairs.Store(pairID, struct{}{})
+		s.openedProvisioningPairs = append(s.openedProvisioningPairs, pairID)
+	}
 
 	reply := le.AppendUint32(nil, requestID)
 	reply = le.AppendUint32(reply, replyID)
@@ -43,12 +55,18 @@ func (s *session) openProvisioning(data []byte) (byte, []byte) {
 	reply = append(reply, data[30:34]...) // T-to-O packet interval.
 	// The Messaging Kernel reads an ASCII connection-pair ID from the
 	// application reply before it starts sending connected frames.
-	pair := strconv.AppendUint(nil, uint64(requestID), 10)
+	pair := strconv.AppendUint(nil, uint64(pairID), 10)
 	if len(pair)%2 != 0 {
 		pair = append(pair, 0)
 	}
-	tracef("opened PanelView provisioning connection for %v", hops)
+	tracef("opened PanelView provisioning connection %d for pair %d via %v", requestID, pairID, hops)
 	return cipOK, append(append(reply, byte(len(pair)/2), 0), pair...)
+}
+
+func (s *session) closeProvisioningPairs() {
+	for _, pairID := range s.openedProvisioningPairs {
+		s.panel.provisioningPairs.Delete(pairID)
+	}
 }
 
 func (s *session) provisioningRoute(hops []hop) bool {
@@ -72,7 +90,14 @@ func (s *session) connectedData(payload []byte) ([]byte, bool) {
 	}
 	request := payload[22:]
 	tracef("PanelView provisioning connected request: %d bytes", len(request))
-	response := s.terminalMessage(request)
+	var response []byte
+	if bytes.HasPrefix(request, []byte{0, 0x08, 6}) {
+		// The firmware acknowledges a Messaging Kernel heartbeat with this
+		// empty connected data reply before the provisioning session opens.
+		response = []byte{2, 0, 0}
+	} else {
+		response = s.terminalMessage(request)
+	}
 	reply := append([]byte(nil), payload[:22]...)
 	le.PutUint32(reply[12:], replyID)
 	le.PutUint16(reply[18:], uint16(len(response)+2))
