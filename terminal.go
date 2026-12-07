@@ -85,7 +85,7 @@ type session struct {
 	panel        *terminal
 	results      []byte
 	transfers    map[uint16]transfer
-	provisioning *provisioningConnection
+	provisioning map[uint32]uint32 // request connection ID to reply connection ID
 }
 
 func decodePath(path []byte) (class, instance, attribute uint16, ok bool) {

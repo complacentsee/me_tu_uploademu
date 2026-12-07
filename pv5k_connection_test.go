@@ -7,13 +7,24 @@ import (
 
 func TestProvisioningConnectedIdentity(t *testing.T) {
 	state := session{}
-	request := make([]byte, 36)
+	request := make([]byte, 40)
 	le.PutUint32(request[6:], 42)
-	request[34], request[35] = 0x93, 6
+	le.PutUint32(request[26:], 0x42000fa2)
+	le.PutUint32(request[34:], 0x42000fa2)
+	request[38], request[39] = 0x93, 6
 	request = append(request, 0x21, 0, 9, 4, 0x24, 1, 0x80, 2, 0, 0, 0, 0)
+	if status, _ := state.openProvisioning(request[:39]); status != cipShortRequest {
+		t.Fatalf("accepted truncated Large Forward Open fields, status %02x", status)
+	}
 	status, opened := state.openProvisioning(request)
 	if status != cipOK || len(opened) != 26 || le.Uint32(opened[4:]) != 42 {
 		t.Fatalf("unexpected open reply: status %02x, payload %x", status, opened)
+	}
+	le.PutUint32(request[6:], 43)
+	status, second := state.openProvisioning(request)
+	if status != cipOK || len(second) != 26 || le.Uint32(second) == le.Uint32(opened) ||
+		le.Uint32(second[4:]) != 43 {
+		t.Fatalf("unexpected second open reply: status %02x, payload %x", status, second)
 	}
 
 	frame := make([]byte, 22)
