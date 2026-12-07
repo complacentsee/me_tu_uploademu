@@ -108,9 +108,25 @@ func main() {
 	flag.StringVar(&behindAddress, "behind", "192.168.1.20", "final route hop (an address or a backplane slot) at which routed requests reach the terminal")
 	flag.StringVar(&moduleSlot, "module-slot", "3", "backplane slot of the bridge module that leads to the terminal; other slots except 0 are empty")
 	model := flag.String("model", "panelview-plus-6", "terminal model: panelview-plus-6, or panelview-5000, an HMI without the FactoryTalk View ME runtime")
+	code := flag.Uint("product-code", 0, "CIP product code to report instead of the model's")
+	name := flag.String("product-name", "", "CIP product name to report instead of the model's")
+	revision := flag.String("revision", "", "CIP revision MAJOR.MINOR to report instead of the model's, for example 10.1")
 	flag.Parse()
 	if !setModel(*model) {
 		log.Fatalf("-model %q is not panelview-plus-6 or panelview-5000", *model)
+	}
+	if *code > 0xFFFF {
+		log.Fatalf("-product-code %d does not fit in 16 bits", *code)
+	} else if *code != 0 {
+		productCode = uint16(*code)
+	}
+	if len(*name) > 32 {
+		log.Fatalf("-product-name %q is longer than 32 characters", *name)
+	} else if *name != "" {
+		productName = *name
+	}
+	if *revision != "" && !setRevision(*revision) {
+		log.Fatalf("-revision %q is not MAJOR.MINOR with each from 1 to 255", *revision)
 	}
 	if host, _, err := net.SplitHostPort(*address); err == nil {
 		if ip := net.ParseIP(host).To4(); ip != nil {
@@ -134,6 +150,7 @@ func main() {
 	}
 	defer listener.Close()
 	log.Printf("PanelView ME simulator listening on %s", listener.Addr())
+	log.Printf("  identity: %s, product code %d, revision %d.%d, ME runtime %v", productName, productCode, revisionMajor, revisionMinor, meRuntime)
 	if bridgeMode {
 		log.Printf("  bridge mode: %s; the terminal answers only through Unconnected Send to %s", bridgeProductName, behindAddress)
 	} else {

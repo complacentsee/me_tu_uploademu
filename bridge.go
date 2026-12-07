@@ -157,6 +157,15 @@ func (s *session) unconnectedSend(service byte, class, instance uint16, data []b
 		route[i] = h.String()
 	}
 
+	// Only -module-slot holds a module that forwards further, so a route can leave the backplane only through
+	// that slot: an earlier backplane hop to any other slot finds no module.
+	for _, h := range hops[:len(hops)-1] {
+		if h.port == portBackplane && h.link != moduleSlot {
+			tracef("routed through empty slot %s via [%s]", h.link, strings.Join(route, ", "))
+			return fail(0x01, 0x0311)
+		}
+	}
+
 	switch {
 	case strings.EqualFold(last.link, behindAddress):
 		if len(embedded) > 0 && embedded[0] != 0x53 {

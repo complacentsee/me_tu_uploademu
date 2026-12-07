@@ -17,10 +17,16 @@ const (
 
 // The simulated model. A PanelView 5000 is an HMI too (CIP device type 24) but does not run FactoryTalk
 // View ME, so it has none of the ME Remote Services objects (0x4FD, 0x4FE, 0x4FF).
+//
+// The PanelView 5000 product code, name and revision are placeholders until they are read from real
+// terminals. -product-code, -product-name and -revision override any of them, to simulate another model or
+// firmware revision.
 var (
-	productName      = "PanelView Plus 6 1500"
-	productCode byte = 51
-	meRuntime        = true
+	productName          = "PanelView Plus 6 1500"
+	productCode   uint16 = 51
+	revisionMajor byte   = 11
+	revisionMinor byte   = 1
+	meRuntime            = true
 )
 
 // setModel selects the simulated terminal model by -model name.
@@ -29,9 +35,25 @@ func setModel(name string) bool {
 	case "panelview-plus-6":
 	case "panelview-5000":
 		productName, productCode, meRuntime = "PanelView 5510", 0x3D, false
+		revisionMajor, revisionMinor = 9, 1
 	default:
 		return false
 	}
+	return true
+}
+
+// setRevision parses a -revision value, MAJOR.MINOR, each 1 to 255 as CIP allows.
+func setRevision(text string) bool {
+	major, minor, ok := strings.Cut(text, ".")
+	if !ok {
+		return false
+	}
+	a, errA := strconv.ParseUint(major, 10, 8)
+	b, errB := strconv.ParseUint(minor, 10, 8)
+	if errA != nil || errB != nil || a == 0 || b == 0 {
+		return false
+	}
+	revisionMajor, revisionMinor = byte(a), byte(b)
 	return true
 }
 
