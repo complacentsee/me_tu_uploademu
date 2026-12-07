@@ -7,5 +7,7 @@ panelview-emu
 # Runtime fixtures and backups can be real project files; keep them out of the repository.
 *.mer
 *.MER
+*.[vV][pP][dD]
+*.[vV][pP][dD][rR]
 fixtures/
 backups/

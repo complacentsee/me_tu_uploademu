@@ -87,3 +87,6 @@ FactoryTalk View ME Transfer Utility components, reached through FactoryTalk Lin
 Two details matter to those components. Registry replies carry a value type (3 for DWORD, 8 for string), and `Results.txt` is UTF-16LE without a byte order mark, as RemoteHelper writes it on Windows CE. pymeu ignores the type and drops zero bytes, so it reads both.
 
 The emulator covers read-only backup requests for one simulated model. Connected (class 3) messaging, downloads to the terminal, firmware updates, and runtime execution are outside its scope.
+## PanelView 5000 runtime fixture
+
+Use `pvemu -model panelview-5000 -pv5k-application runtime.vpdr` to preload a View Designer removable-media export. The simulator checks the ZIP directory for its project database and manifest, retains the exact bytes, and logs the SHA-256. This exercises local bundle ingestion. The View Designer network download handler still needs the provisioning protocol.

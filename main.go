@@ -24,7 +24,8 @@ type storage struct {
 func (s *storage) runtime() string { return s.root + runtimeSubpath }
 
 type terminal struct {
-	storages []*storage // internal first
+	storages    []*storage // internal first
+	application *pv5kApplication
 }
 
 func (t *terminal) internal() *storage { return t.storages[0] }
@@ -101,6 +102,7 @@ func loadStorage(panel *storage, dir string) error {
 func main() {
 	address := flag.String("listen", "127.0.0.1:44818", "EtherNet/IP TCP listen address")
 	dir := flag.String("mer-dir", "", "directory of .MER fixtures for internal storage; subdirectories external1 and external2 hold External Storage 1 and 2. Defaults to a generated demo")
+	runtimeBundle := flag.String("pv5k-application", "", "View Designer .vpdr runtime bundle to preload in the PanelView 5000 model")
 	flag.BoolVar(&trace, "trace", false, "log each registry, helper and file transfer request")
 	udp := flag.Bool("udp", true, "answer ListIdentity and ListServices on UDP for discovery, on all interfaces unless -listen is loopback")
 	advertise := flag.String("advertise-ip", "", "IPv4 address reported in ListIdentity instead of the local one; set a private address to simulate NAT")
@@ -144,12 +146,23 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	if *runtimeBundle != "" {
+		if meRuntime {
+			log.Fatal("-pv5k-application requires -model panelview-5000")
+		}
+		panel.application, err = loadPV5KApplication(*runtimeBundle)
+		if err != nil {
+			log.Fatalf("load PanelView 5000 application: %v", err)
+		}
+		log.Printf("Loaded PanelView 5000 runtime %q (%d bytes, SHA-256 %x)", panel.application.name,
+			len(panel.application.bundle), panel.application.digest)
+	}
 	listener, err := net.Listen("tcp", *address)
 	if err != nil {
 		log.Fatal(err)
 	}
 	defer listener.Close()
-	log.Printf("PanelView ME simulator listening on %s", listener.Addr())
+	log.Printf("PanelView simulator listening on %s", listener.Addr())
 	log.Printf("  identity: %s, product code %d, revision %d.%d, ME runtime %v", productName, productCode, revisionMajor, revisionMinor, meRuntime)
 	if bridgeMode {
 		log.Printf("  bridge mode: %s; the terminal answers only through Unconnected Send to %s", bridgeProductName, behindAddress)
