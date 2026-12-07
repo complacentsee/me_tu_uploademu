@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"strconv"
 	"testing"
 )
 
@@ -17,12 +18,15 @@ func TestProvisioningConnectedIdentity(t *testing.T) {
 		t.Fatalf("accepted truncated Large Forward Open fields, status %02x", status)
 	}
 	status, opened := state.openProvisioning(request)
-	if status != cipOK || len(opened) != 26 || le.Uint32(opened[4:]) != 42 {
+	if status != cipOK || len(opened) < 28 || le.Uint32(opened[4:]) != 42 {
 		t.Fatalf("unexpected open reply: status %02x, payload %x", status, opened)
+	}
+	if int(opened[24])*2 != len(opened)-26 || string(bytes.TrimRight(opened[26:], "\x00")) != strconv.FormatUint(uint64(le.Uint32(opened)), 10) {
+		t.Fatalf("missing application connection-pair ID: %x", opened)
 	}
 	le.PutUint32(request[6:], 43)
 	status, second := state.openProvisioning(request)
-	if status != cipOK || len(second) != 26 || le.Uint32(second) == le.Uint32(opened) ||
+	if status != cipOK || len(second) < 28 || le.Uint32(second) == le.Uint32(opened) ||
 		le.Uint32(second[4:]) != 43 {
 		t.Fatalf("unexpected second open reply: status %02x, payload %x", status, second)
 	}

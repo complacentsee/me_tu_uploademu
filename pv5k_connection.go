@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"strconv"
 	"sync/atomic"
 )
 
@@ -40,8 +41,14 @@ func (s *session) openProvisioning(data []byte) (byte, []byte) {
 	reply = append(reply, data[10:18]...) // Connection serial, originator vendor and originator serial.
 	reply = append(reply, data[22:26]...) // O-to-T packet interval.
 	reply = append(reply, data[30:34]...) // T-to-O packet interval.
+	// The Messaging Kernel reads an ASCII connection-pair ID from the
+	// application reply before it starts sending connected frames.
+	pair := strconv.AppendUint(nil, uint64(requestID), 10)
+	if len(pair)%2 != 0 {
+		pair = append(pair, 0)
+	}
 	tracef("opened PanelView provisioning connection for %v", hops)
-	return cipOK, append(reply, 0, 0) // Empty application reply and reserved byte.
+	return cipOK, append(append(reply, byte(len(pair)/2), 0), pair...)
 }
 
 func (s *session) provisioningRoute(hops []hop) bool {
